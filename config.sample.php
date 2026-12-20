@@ -6,8 +6,8 @@ return [
 
     // Who can sign in. Usernames are lowercase; make each hash with: php make-password.php
     'users' => [
-        'justin' => 'PASTE_HASH_HERE',
-        'wife'   => 'PASTE_HASH_HERE',
+        'jcoyne'   => 'PASTE_HASH_HERE',
+        'mjlennon' => 'PASTE_HASH_HERE',
     ],
 
     // SQLite needs no setup: the file is created on first use and blocked from the web.
