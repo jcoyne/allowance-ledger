@@ -17,6 +17,9 @@ session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+const LOCKOUT_MAX = 10;        // failed sign-ins allowed per IP and per username...
+const LOCKOUT_WINDOW = 15 * 60; // ...within this many seconds
+
 function out($data, int $code = 200): void { http_response_code($code); echo json_encode($data); exit; }
 function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code); }
 
@@ -28,9 +31,25 @@ $in = $isPost ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?
 
 try {
     if ($action === 'login' && $isPost) {
-        $u = strtolower(trim((string)($in['user'] ?? '')));
+        $u = mb_substr(strtolower(trim((string)($in['user'] ?? ''))), 0, 40);
+        $ip = $_SERVER['REMOTE_ADDR'];
+        $pdo = db();
+        // Record the attempt before checking, so parallel requests count against each other.
+        $attempt = new_id();
+        $pdo->prepare('INSERT INTO login_failures (id,ip,username,ts) VALUES (?,?,?,?)')->execute([$attempt, $ip, $u, time()]);
+        $q = $pdo->prepare('SELECT SUM(ip = ?), SUM(username = ?) FROM login_failures WHERE ts > ?');
+        $q->execute([$ip, $u, time() - LOCKOUT_WINDOW]);
+        if (max(array_map('intval', $q->fetch(PDO::FETCH_NUM))) > LOCKOUT_MAX) {
+            $pdo->prepare('DELETE FROM login_failures WHERE id = ?')->execute([$attempt]);
+            fail('Too many failed sign-ins. Try again in ' . intdiv(LOCKOUT_WINDOW, 60) . ' minutes.', 429);
+        }
         $hash = $CFG['users'][$u] ?? null;
-        if (!$hash || !password_verify((string)($in['pass'] ?? ''), $hash)) { sleep(1); fail('Wrong username or password.', 401); }
+        // For an unknown username, still verify against a real hash so the reply takes just as long.
+        if (!password_verify((string)($in['pass'] ?? ''), $hash ?? current($CFG['users'])) || !$hash) {
+            $pdo->prepare('DELETE FROM login_failures WHERE ts <= ?')->execute([time() - LOCKOUT_WINDOW]);
+            sleep(1); fail('Wrong username or password.', 401);
+        }
+        $pdo->prepare('DELETE FROM login_failures WHERE ip = ? OR username = ?')->execute([$ip, $u]);
         session_regenerate_id(true);
         $_SESSION['user'] = $u;
         out(['ok' => true]);

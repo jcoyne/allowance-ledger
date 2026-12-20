@@ -50,6 +50,11 @@ function db(): PDO
         auto INT NOT NULL DEFAULT 0,
         skipped INT NOT NULL DEFAULT 0,
         by_user VARCHAR(40) NOT NULL DEFAULT \'\')');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS login_failures (
+        id VARCHAR(40) PRIMARY KEY,
+        ip VARCHAR(45) NOT NULL,
+        username VARCHAR(40) NOT NULL,
+        ts BIGINT NOT NULL)');
     return $pdo;
 }
 
