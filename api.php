@@ -22,6 +22,7 @@ const LOCKOUT_WINDOW = 15 * 60; // ...within this many seconds
 
 function out($data, int $code = 200): void { http_response_code($code); echo json_encode($data); exit; }
 function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code); }
+function kid_login(string $u): ?array { $q = db()->prepare('SELECT * FROM kid_logins WHERE username = ?'); $q->execute([$u]); return $q->fetch() ?: null; }
 
 $action = $_GET['action'] ?? '';
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -43,7 +44,7 @@ try {
             $pdo->prepare('DELETE FROM login_failures WHERE id = ?')->execute([$attempt]);
             fail('Too many failed sign-ins. Try again in ' . intdiv(LOCKOUT_WINDOW, 60) . ' minutes.', 429);
         }
-        $hash = $CFG['users'][$u] ?? null;
+        $hash = $CFG['users'][$u] ?? kid_login($u)['hash'] ?? null;
         // For an unknown username, still verify against a real hash so the reply takes just as long.
         if (!password_verify((string)($in['pass'] ?? ''), $hash ?? current($CFG['users'])) || !$hash) {
             $pdo->prepare('DELETE FROM login_failures WHERE ts <= ?')->execute([time() - LOCKOUT_WINDOW]);
@@ -57,24 +58,31 @@ try {
     if ($action === 'logout' && $isPost) { $_SESSION = []; session_destroy(); out(['ok' => true]); }
 
     $me = $_SESSION['user'] ?? null;
-    if (!$me || !isset($CFG['users'][$me])) fail('Please sign in.', 401);
+    if (!$me) fail('Please sign in.', 401);
     $pdo = db();
+    // A kid signs in to see only their own page; everything else is for parents.
+    $myKid = isset($CFG['users'][$me]) ? null : (kid_login($me)['kid'] ?? fail('Please sign in.', 401));
+    if ($myKid && $action !== 'state') fail('Only a parent can change this.', 403);
 
     switch ($action) {
         case 'state':
             catch_up();
+            $q = $pdo->prepare('SELECT * FROM kids WHERE ? IS NULL OR id = ? ORDER BY created'); $q->execute([$myKid, $myKid]);
+            $logins = $myKid ? [] : $pdo->query('SELECT kid, username FROM kid_logins')->fetchAll(PDO::FETCH_KEY_PAIR);
             $kids = array_map(fn($k) => [
                 'id' => $k['id'], 'name' => $k['name'], 'created' => (int)$k['created'],
                 'split' => ['spend' => (int)$k['sp_spend'], 'save' => (int)$k['sp_save'], 'share' => (int)$k['sp_share']],
                 'allowance' => ['cents' => (int)$k['allow_cents'], 'day' => (int)$k['allow_day'], 'start' => $k['allow_start']],
-            ], $pdo->query('SELECT * FROM kids ORDER BY created')->fetchAll());
+                'login' => $logins[$k['id']] ?? '',
+            ], $q->fetchAll());
+            $q = $pdo->prepare('SELECT * FROM txns WHERE ? IS NULL OR kid = ?'); $q->execute([$myKid, $myKid]);
             $txns = array_map(fn($t) => [
                 'id' => $t['id'], 'kid' => $t['kid'], 'type' => $t['type'],
                 'spend' => (int)$t['spend'], 'save' => (int)$t['save'], 'share' => (int)$t['share'],
                 'note' => $t['note'], 'date' => $t['date'], 'ts' => (int)$t['ts'],
                 'auto' => (bool)$t['auto'], 'skipped' => (bool)$t['skipped'],
-            ], $pdo->query('SELECT * FROM txns')->fetchAll());
-            out(['me' => $me, 'today' => today(), 'kids' => $kids, 'txns' => $txns]);
+            ], $q->fetchAll());
+            out(['me' => $me, 'role' => $myKid ? 'kid' : 'parent', 'today' => today(), 'kids' => $kids, 'txns' => $txns]);
 
         case 'saveKid':
             $name = trim((string)($in['name'] ?? ''));
@@ -86,6 +94,11 @@ try {
             $day = (int)($in['allowance']['day'] ?? 6);
             if ($day < 0 || $day > 6) fail('Pick a payday.');
             $open = array_map(fn($j) => max(0, (int)($in['opening'][$j] ?? 0)), array_combine(JARS, JARS));
+            $login = strtolower(trim((string)($in['login'] ?? '')));
+            $pw = (string)($in['password'] ?? '');
+            if ($login !== '' && !preg_match('/^[a-z0-9._-]{1,40}$/', $login)) fail('Usernames can use letters, numbers, dots, dashes and underscores (up to 40).');
+            if ($login !== '' && isset($CFG['users'][$login])) fail('That username is taken.');
+            if ($pw !== '' && strlen($pw) < 8) fail('Use at least 8 characters for the password.');
 
             $pdo->beginTransaction();
             $id = (string)($in['id'] ?? '');
@@ -109,6 +122,18 @@ try {
                 $pdo->prepare('INSERT INTO txns (id,kid,type,spend,save,share,note,date,ts,by_user) VALUES (?,?,?,?,?,?,?,?,?,?)')
                     ->execute([$oid, $id, 'opening', $open['spend'], $open['save'], $open['share'], 'Opening balance', $oldDate ?: today(), 1, $me]);
             }
+            $q = $pdo->prepare('SELECT hash FROM kid_logins WHERE kid = ?'); $q->execute([$id]); $oldHash = $q->fetchColumn();
+            $pdo->prepare('DELETE FROM kid_logins WHERE kid = ?')->execute([$id]);
+            if ($login !== '') {
+                if ($pw === '' && !$oldHash) fail("Set a password for $name's sign-in.");
+                try {
+                    $pdo->prepare('INSERT INTO kid_logins (username,kid,hash) VALUES (?,?,?)')
+                        ->execute([$login, $id, $pw !== '' ? password_hash($pw, PASSWORD_DEFAULT) : $oldHash]);
+                } catch (PDOException $e) {
+                    if (!is_dup($e)) throw $e;
+                    fail('That username is taken.');
+                }
+            }
             $pdo->commit();
             out(['ok' => true, 'id' => $id]);
 
@@ -117,6 +142,7 @@ try {
             $pdo->beginTransaction();
             $pdo->prepare('DELETE FROM txns WHERE kid = ?')->execute([$id]);
             $pdo->prepare('DELETE FROM kids WHERE id = ?')->execute([$id]);
+            $pdo->prepare('DELETE FROM kid_logins WHERE kid = ?')->execute([$id]);
             $pdo->commit();
             out(['ok' => true]);
 

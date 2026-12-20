@@ -66,7 +66,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="band"><div class="wrap">
   <form id="login" class="box" hidden>
     <h1>Allowance ledger</h1>
-    <p class="sub">Sign in to manage the kids' jars.</p>
+    <p class="sub">Sign in to see the jars.</p>
     <div><label for="lUser">Username</label><input id="lUser" autocomplete="username" autocapitalize="none" required></div>
     <div><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
     <p class="err" id="lErr"></p>
@@ -77,7 +77,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <header>
       <div>
         <h1>Allowance ledger</h1>
-        <p class="sub">Every payment splits into Spend, Save and Share. Withdraw from whichever jar you choose.</p>
+        <p class="sub" id="tagline"></p>
       </div>
       <button id="logout" class="del">Sign out</button>
     </header>
@@ -115,6 +115,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         </div>
         <p class="hint">What's already in each jar before you start tracking.</p>
       </div>
+      <div>
+        <label>Sign-in (optional)</label>
+        <div class="row">
+          <div><label for="kLogin">Username</label><input id="kLogin" maxlength="40" autocomplete="off" autocapitalize="none"></div>
+          <div><label for="kPass">Password</label><input id="kPass" type="password" minlength="8" autocomplete="new-password"></div>
+        </div>
+        <p class="hint">Lets them see their own jars and history. They can't change anything. Clear the username to turn it off.</p>
+      </div>
       <p class="err" id="kErr"></p>
       <div class="acts">
         <button type="button" id="kDel" class="del" hidden>Remove kid</button>
@@ -137,7 +145,7 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
 const fmtDate=s=>parse(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 
-let kids=[],txns=[],today=ymd(new Date()),sel=null,editing=null,wjar='spend',extraOpen=false,lastJSON='',busy=false;
+let role='parent',kids=[],txns=[],today=ymd(new Date()),sel=null,editing=null,wjar='spend',extraOpen=false,lastJSON='',busy=false;
 try{sel=localStorage.getItem('allow.sel')}catch(e){}
 const setStatus=t=>{$('status').textContent=t};
 
@@ -156,7 +164,7 @@ async function load(force){
   try{
     const d=await api('state');
     $('login').hidden=true;$('app').hidden=false;
-    today=d.today||today;
+    today=d.today||today;role=d.role;
     const j=JSON.stringify([d.kids,d.txns]);
     if(!force&&j===lastJSON) return;
     lastJSON=j;kids=d.kids;txns=d.txns;render();
@@ -178,7 +186,9 @@ function nextPay(k){
 
 function render(){
   if(!kids.find(k=>k.id===sel)) sel=kids[0]?.id||null;
-  $('tabs').innerHTML=kids.map(k=>`<button class="tab" role="tab" data-id="${esc(k.id)}" aria-selected="${k.id===sel}">${esc(k.name)}</button>`).join('')+`<button id="addKid">+ Add kid</button>`;
+  const P=role==='parent';
+  $('tagline').textContent=P?'Every payment splits into Spend, Save and Share. Withdraw from whichever jar you choose.':'Every payment splits into your Spend, Save and Share jars.';
+  $('tabs').innerHTML=P?kids.map(k=>`<button class="tab" role="tab" data-id="${esc(k.id)}" aria-selected="${k.id===sel}">${esc(k.name)}</button>`).join('')+`<button id="addKid">+ Add kid</button>`:'';
   const m=$('main');
   if(!kids.length){
     m.innerHTML=`<div class="empty"><h2>No kids yet</h2><p class="sub">Add each child with their weekly allowance and any money they already have.</p><p><button class="pri" id="addKid2">Add your first kid</button></p></div>`;
@@ -191,7 +201,7 @@ function render(){
   <section style="margin-top:12px">
     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
       <div><div class="meta">${esc(k.name)}'s total</div><div class="total">${money(tot)}</div></div>
-      <button id="editKid">Edit ${esc(k.name)}</button>
+      ${P?`<button id="editKid">Edit ${esc(k.name)}</button>`:''}
     </div>
     <div class="jars">${J.map(j=>`<div class="jar" style="--c:var(--${j.k})"><div><strong>${j.n}</strong> <small>${+sp[j.k]}% of payments</small></div><b>${money(b[j.k])}</b></div>`).join('')}</div>
   </section>
@@ -201,7 +211,7 @@ function render(){
       ${a.cents>0?`<div class="total" style="font-size:clamp(30px,5vw,40px);justify-self:start;margin:0">${money(a.cents)}</div>
       <p class="sub">Paid every ${DAYS[a.day]}, split ${J.map(j=>money(splitC(a.cents,sp)[j.k])+' '+j.n).join(' · ')}.</p>
       <p class="hint">Next: ${esc(fmtDate(nextPay(k)))}</p>`:`<p class="sub">No weekly allowance set.</p>`}
-      <button type="button" id="editKid2">${a.cents>0?'Change allowance':'Set up allowance'}</button>
+      ${P?`<button type="button" id="editKid2">${a.cents>0?'Change allowance':'Set up allowance'}</button>
       <details id="extra" ${extraOpen?'open':''}><summary>Add extra money</summary>
         <form id="depForm" style="display:grid;gap:12px;margin-top:8px">
           <div class="row">
@@ -214,9 +224,9 @@ function render(){
           <p class="err" id="dErr"></p>
           <button class="pri" type="submit">Add money</button>
         </form>
-      </details>
+      </details>`:''}
     </div>
-    <form class="box" id="wdForm">
+    ${P?`<form class="box" id="wdForm">
       <h2>Withdraw</h2>
       <div><label>From jar</label><div class="seg">${J.map(j=>`<button type="button" data-jar="${j.k}" style="--c:var(--${j.k})" aria-pressed="${wjar===j.k}">${j.n}</button>`).join('')}</div></div>
       <div class="row">
@@ -227,7 +237,7 @@ function render(){
       <p class="hint" id="wAvail">Available in ${J.find(j=>j.k===wjar).n}: ${money(b[wjar])}</p>
       <p class="err" id="wErr"></p>
       <button class="pri" type="submit">Withdraw</button>
-    </form>
+    </form>`:''}
   </section>
   <section style="margin-top:28px">
     <h2>History</h2>
@@ -236,9 +246,10 @@ function render(){
       <div class="meta">${esc(fmtDate(t.date))}</div>
       <div class="chips">${J.filter(j=>t[j.k]).map(j=>`<span class="chip" style="color:var(--${j.k})">${j.n} ${t[j.k]>0?'+':''}${money(t[j.k])}</span>`).join('')}</div></div>
       <div class="amt ${amt<0?'neg':''}">${amt>0?'+':''}${money(amt)}</div>
-      ${t.type==='opening'?'<span></span>':`<button class="del" data-del="${esc(t.id)}" aria-label="Delete entry">Delete</button>`}
+      ${t.type==='opening'||!P?'<span></span>':`<button class="del" data-del="${esc(t.id)}" aria-label="Delete entry">Delete</button>`}
     </li>`}).join('')}</ul>`:`<p class="sub">No entries yet.</p>`}
   </section>`;
+  if(!P) return;
   $('extra').addEventListener('toggle',e=>{extraOpen=e.target.open});
   const dAmt=$('dAmt');
   dAmt.addEventListener('input',()=>{const c=toCents(dAmt.value);$('dPrev').textContent=c>0?J.map(j=>j.n+' '+money(splitC(c,sp)[j.k])).join(' · '):'Splits '+J.map(j=>(+sp[j.k])+'% '+j.n).join(' · ')});
@@ -292,7 +303,7 @@ document.addEventListener('submit',async e=>{
     const split={spend:+$('kSp').value||0,save:+$('kSv').value||0,share:+$('kSh').value||0};
     if(!name){$('kErr').textContent='Enter a name.';return}
     if(split.spend+split.save+split.share!==100){$('kErr').textContent='The three percentages need to add up to 100.';return}
-    const body={id:editing?.id||'',name,split,
+    const body={id:editing?.id||'',name,split,login:$('kLogin').value.trim(),password:$('kPass').value,
       allowance:{cents:Math.max(0,toCents($('kAmt').value)||0),day:+$('kDay').value},
       opening:{spend:Math.max(0,toCents($('oSp').value)||0),save:Math.max(0,toCents($('oSv').value)||0),share:Math.max(0,toCents($('oSh').value)||0)}};
     if(busy) return;busy=true;$('kErr').textContent='';
@@ -310,6 +321,8 @@ function openKid(k){
   $('kDay').value=String(k?.allowance?.day??6);
   const op=k?txns.find(t=>t.id==='open-'+k.id):null;
   [['oSp','spend'],['oSv','save'],['oSh','share']].forEach(([i,j])=>$(i).value=op?.[j]?(op[j]/100).toFixed(2):'');
+  $('kLogin').value=k?.login||'';$('kPass').value='';
+  $('kPass').placeholder=k?.login?'Leave blank to keep':'';
   const sp=k?.split||{spend:34,save:33,share:33};
   $('kSp').value=sp.spend;$('kSv').value=sp.save;$('kSh').value=sp.share;
   $('kErr').textContent='';$('kDel').hidden=!k;$('kDel').textContent='Remove kid';$('kDel').dataset.confirm='';

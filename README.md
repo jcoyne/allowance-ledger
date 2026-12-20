@@ -1,6 +1,6 @@
 # Allowance ledger
 
-A shared allowance tracker for kids, built for ordinary PHP hosting such as DreamHost shared hosting. Each kid gets a weekly allowance that is split into Spend, Save and Share jars. You can also enter opening balances, add extra money and withdraw from a chosen jar. Two parents (or more) sign in with their own usernames and passwords.
+A shared allowance tracker for kids, built for ordinary PHP hosting such as DreamHost shared hosting. Each kid gets a weekly allowance that is split into Spend, Save and Share jars. You can also enter opening balances, add extra money and withdraw from a chosen jar. Two parents (or more) sign in with their own usernames and passwords. A parent can also give each kid a sign-in (in the kid's Edit dialog) so they can see their own jars and history without being able to change anything.
 
 ## Files
 
@@ -51,7 +51,8 @@ To update later: `cd ~/example.com/allowance && git pull`, or commit and run `./
 - A weekly payment has the id `auto-{kid}-{date}`, so it is never posted twice. Deleting one marks it skipped, so it isn't added back.
 - Changing the allowance amount or payday applies from today on. Past payments don't change.
 - Withdrawals can't take a jar below $0 (the server checks this too).
-- Data lives in `kids` and `txns` (plus `login_failures` for the sign-in lockout). Amounts are stored as whole cents.
+- Parents sign in with the accounts in `config.php`. Kids' sign-ins are kept in the `kid_logins` table, with hashed passwords. A kid only gets their own jars and history from the server, and any change they try is refused. Changing or clearing a kid's username signs them out; changing only the password does not.
+- Data lives in `kids` and `txns` (plus `login_failures` for the sign-in lockout and `kid_logins`). Amounts are stored as whole cents.
 - After 10 failed sign-ins in 15 minutes from one IP address, or for one username, sign-in is refused until the oldest of those is 15 minutes old. These attempts are kept in a `login_failures` table. A successful sign-in clears them.
 
 ## Backups

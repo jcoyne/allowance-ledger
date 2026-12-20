@@ -55,6 +55,11 @@ function db(): PDO
         ip VARCHAR(45) NOT NULL,
         username VARCHAR(40) NOT NULL,
         ts BIGINT NOT NULL)');
+    // Kids' read-only sign-ins, set by a parent in the app. Parents sign in with config.php.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS kid_logins (
+        username VARCHAR(40) PRIMARY KEY,
+        kid VARCHAR(40) NOT NULL,
+        hash VARCHAR(255) NOT NULL)');
     return $pdo;
 }
 
