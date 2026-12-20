@@ -1,0 +1,346 @@
+<title>Kids allowance ledger</title>
+<meta name="claude:search" content="A shared allowance ledger for a family's kids. Each child gets a set weekly allowance, split automatically into Spend, Save and Share jars, and parents can add extra money and withdraw from whichever jar they choose. Each child has a tab with big jar balances and a transaction history. Similar to a piggy bank tracker or chore money app.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5a6470,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--spend:light-dark(#e2561f,#ff7a45);--save:light-dark(#1f6fd1,#5aa2ff);--share:light-dark(#2f9a5a,#52c47f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h2{font-size:20px;margin:0 0 12px}
+.sub{color:var(--mut);margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--save);outline-offset:2px}
+input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.tab{background:transparent}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.total{display:inline-block;background:var(--y);color:#101418;padding:4px 14px;border-radius:6px;font-size:clamp(40px,8vw,64px);font-weight:800;line-height:1.1;margin:8px 0 4px}
+.jars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.jar{background:var(--card);border-radius:14px;padding:16px;border-top:6px solid var(--c)}
+.jar b{display:block;font-size:clamp(24px,4.5vw,36px);font-weight:800;color:var(--c);line-height:1.1;margin-top:4px}
+.jar small{color:var(--mut)}
+.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+form.box{background:var(--card);border-radius:14px;padding:18px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hint{font-size:14px;color:var(--mut);margin:0}
+.err{color:var(--bad);font-size:14px;margin:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+.hist{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.amt{font-weight:800;text-align:right;white-space:nowrap}
+.amt.neg{color:var(--bad)}
+.meta{font-size:14px;color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.chip{font-size:13px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.del{min-height:36px;padding:0 10px;font-size:14px;background:transparent;font-weight:500;color:var(--mut)}
+.empty{background:var(--card);border-radius:14px;padding:28px;text-align:center}
+.status{font-size:14px;color:var(--mut);min-height:20px}
+.split-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;margin-top:6px}
+.split-bar i{display:block}
+dialog{border:0;border-radius:16px;padding:22px;background:var(--bg);color:var(--ink);width:min(440px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:560px){.jars{grid-template-columns:1fr}.jar{display:flex;justify-content:space-between;align-items:baseline}.jar b{margin:0}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Allowance ledger</h1>
+  <p class="sub">Every deposit splits into Spend, Save and Share. Withdraw from whichever jar you choose.</p>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <p class="status" id="status">Loading…</p>
+  <div id="main"></div>
+</div></div>
+
+<dialog id="kidDlg">
+  <form id="kidForm" method="dialog">
+    <h2 id="kidTitle">Add a kid</h2>
+    <div style="display:grid;gap:12px">
+      <div><label for="kName">Name</label><input id="kName" required maxlength="40"></div>
+      <div class="row">
+        <div><label for="kAmt">Weekly allowance ($)</label><input id="kAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="10.00"></div>
+        <div><label for="kDay">Paid every</label><select id="kDay"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div>
+      </div>
+      <p class="hint">Changes apply from today on. Leave the amount blank or 0 to pause.</p>
+      <div>
+        <label>Split for each deposit (%)</label>
+        <div class="row3">
+          <div><label for="kSp" style="color:var(--spend)">Spend</label><input id="kSp" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+          <div><label for="kSv" style="color:var(--save)">Save</label><input id="kSv" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+          <div><label for="kSh" style="color:var(--share)">Share</label><input id="kSh" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+        </div>
+        <p class="hint" id="kSum"></p>
+      </div>
+      <div>
+        <label>Opening balances ($)</label>
+        <div class="row3">
+          <div><label for="oSp" style="color:var(--spend)">Spend</label><input id="oSp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+          <div><label for="oSv" style="color:var(--save)">Save</label><input id="oSv" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+          <div><label for="oSh" style="color:var(--share)">Share</label><input id="oSh" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        </div>
+        <p class="hint">What's already in each jar before you start tracking.</p>
+      </div>
+      <p class="err" id="kErr"></p>
+      <div class="acts">
+        <button type="button" id="kDel" class="del" hidden>Remove kid</button>
+        <button type="button" id="kCancel">Cancel</button>
+        <button type="submit" class="pri">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const J=[{k:'spend',n:'Spend'},{k:'save',n:'Save'},{k:'share',n:'Share'}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c<0?'-':'')+'$'+(Math.abs(c)/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const toCents=v=>Math.round(parseFloat(v)*100);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+
+let db=null,kids=[],txns=[],sel=null,editing=null,kidsReady=false,txReady=false,wjar='spend',readOnly=false;
+try{sel=localStorage.getItem('allow.sel')}catch(e){}
+
+function setStatus(t){$('status').textContent=t}
+
+function balances(kidId){
+  const b={spend:0,save:0,share:0};
+  for(const t of txns) if(t.kid===kidId&&!t.skipped) for(const j of J) b[j.k]+=(t[j.k]||0);
+  return b;
+}
+const sorted=()=>[...kids].sort((a,b)=>(a.created||0)-(b.created||0));
+
+function renderTabs(){
+  $('tabs').innerHTML=sorted().map(k=>`<button class="tab" role="tab" data-id="${esc(k.id)}" aria-selected="${k.id===sel}">${esc(k.name)}</button>`).join('')
+    +(readOnly?'':`<button id="addKid">+ Add kid</button>`);
+}
+
+function splitC(c,sp){
+  const spend=Math.round(c*sp.spend/100), share=Math.round(c*sp.share/100);
+  return {spend,share,save:c-spend-share};
+}
+
+function render(){
+  if(!kidsReady||!txReady) return;
+  if(!kids.find(k=>k.id===sel)) sel=sorted()[0]?.id||null;
+  renderTabs();
+  const m=$('main');
+  if(!kids.length){
+    m.innerHTML=`<div class="empty"><h2>No kids yet</h2><p class="sub">Add each child to start their ledger. You'll set how deposits split between Spend, Save and Share.</p>${readOnly?'':'<p><button class="pri" id="addKid2">Add your first kid</button></p>'}</div>`;
+    return;
+  }
+  const k=kids.find(x=>x.id===sel);
+  const b=balances(k.id), tot=b.spend+b.save+b.share;
+  const list=txns.filter(t=>t.kid===k.id&&!t.skipped).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0));
+  const sp=k.split||{spend:34,save:33,share:33};
+  m.innerHTML=`
+  <section style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="meta">${esc(k.name)}'s total</div><div class="total">${money(tot)}</div></div>
+      ${readOnly?'':`<button id="editKid">Edit ${esc(k.name)}</button>`}
+    </div>
+    <div class="jars">${J.map(j=>`<div class="jar" style="--c:var(--${j.k})"><div><strong>${j.n}</strong> <small>${+sp[j.k]}% of deposits</small></div><b>${money(b[j.k])}</b></div>`).join('')}</div>
+  </section>
+  ${readOnly?'':`<section style="margin-top:28px" class="forms">
+    <div class="box" style="background:var(--card);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start">
+      <h2 style="margin:0">Weekly allowance</h2>
+      ${k.allowance?.cents>0?`<div class="total" style="font-size:clamp(30px,5vw,40px);justify-self:start;margin:0">${money(k.allowance.cents)}</div>
+      <p class="sub">Paid every ${DAYS[k.allowance.day]}, split ${J.map(j=>money(splitC(k.allowance.cents,sp)[j.k])+' '+j.n).join(' · ')}.</p>
+      <p class="hint">Next: ${esc(fmtDate(nextPay(k.allowance)))}</p>`:`<p class="sub">No weekly allowance set.</p>`}
+      <button type="button" id="editKid2">${k.allowance?.cents>0?'Change allowance':'Set up allowance'}</button>
+      <details id="extra"><summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center">Add extra money</summary>
+    <form id="depForm" style="display:grid;gap:12px;margin-top:8px">
+      <div class="row">
+        <div><label for="dAmt">Amount ($)</label><input id="dAmt" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="10.00"></div>
+        <div><label for="dDate">Date</label><input id="dDate" type="date" value="${today()}" required></div>
+      </div>
+      <div><label for="dNote">Note</label><input id="dNote" maxlength="80" placeholder="Birthday money"></div>
+      <div class="split-bar" aria-hidden="true">${J.map(j=>`<i style="width:${+sp[j.k]}%;background:var(--${j.k})"></i>`).join('')}</div>
+      <p class="hint" id="dPrev">Splits ${J.map(j=>(+sp[j.k])+'% '+j.n).join(' · ')}</p>
+      <p class="err" id="dErr"></p>
+      <button class="pri" type="submit">Add money</button>
+    </form></details>
+    </div>
+    <form class="box" id="wdForm">
+      <h2>Withdraw</h2>
+      <div><label>From jar</label><div class="seg">${J.map(j=>`<button type="button" data-jar="${j.k}" style="--c:var(--${j.k})" aria-pressed="${wjar===j.k}">${j.n}</button>`).join('')}</div></div>
+      <div class="row">
+        <div><label for="wAmt">Amount ($)</label><input id="wAmt" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="5.00"></div>
+        <div><label for="wDate">Date</label><input id="wDate" type="date" value="${today()}" required></div>
+      </div>
+      <div><label for="wNote">Note</label><input id="wNote" maxlength="80" placeholder="Toy store"></div>
+      <p class="hint" id="wAvail">Available in ${J.find(j=>j.k===wjar).n}: ${money(b[wjar])}</p>
+      <p class="err" id="wErr"></p>
+      <button class="pri" type="submit">Withdraw</button>
+    </form>
+  </section>`}
+  <section style="margin-top:28px">
+    <h2>History</h2>
+    ${list.length?`<ul class="hist">${list.map(t=>{const amt=(t.spend||0)+(t.save||0)+(t.share||0);return `<li>
+      <div><div><strong>${esc(t.note||(amt>=0?'Deposit':'Withdrawal'))}</strong></div>
+      <div class="meta">${esc(fmtDate(t.date||today()))}</div>
+      <div class="chips">${J.filter(j=>t[j.k]).map(j=>`<span class="chip" style="color:var(--${j.k})">${j.n} ${t[j.k]>0?'+':''}${money(t[j.k])}</span>`).join('')}</div></div>
+      <div class="amt ${amt<0?'neg':''}">${amt>0?'+':''}${money(amt)}</div>
+      ${readOnly||t.type==='opening'?'<span></span>':`<button class="del" data-del="${esc(t.id)}" aria-label="Delete entry">Delete</button>`}
+    </li>`}).join('')}</ul>`:`<p class="sub">No entries yet. Add money above to get started.</p>`}
+  </section>`;
+  const dAmt=$('dAmt');
+  if(dAmt) dAmt.addEventListener('input',()=>{const c=toCents(dAmt.value);$('dPrev').textContent=c>0?J.map(j=>j.n+' '+money(splitC(c,sp)[j.k])).join(' · '):'Splits '+J.map(j=>(+sp[j.k])+'% '+j.n).join(' · ')});
+}
+
+async function save(path,data){
+  try{await db.doc(path).set(data);return true}
+  catch(e){setStatus(/permission|denied|granted|writer/i.test((e?.code||'')+(e?.message||''))?'You have view-only access, so changes can\'t be saved.':'Couldn\'t save. Please try again.');return false}
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t) return;
+  if(t.classList.contains('tab')){sel=t.dataset.id;try{localStorage.setItem('allow.sel',sel)}catch(e){}render();return}
+  if(t.id==='addKid'||t.id==='addKid2') return openKid(null);
+  if(t.id==='editKid'||t.id==='editKid2') return openKid(kids.find(k=>k.id===sel));
+  if(t.dataset.jar){wjar=t.dataset.jar;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.jar===wjar));const b=balances(sel);$('wAvail').textContent=`Available in ${J.find(j=>j.k===wjar).n}: ${money(b[wjar])}`;return}
+  if(t.dataset.del){
+    if(t.dataset.confirm!=='1'){t.dataset.confirm='1';t.textContent='Confirm';setTimeout(()=>{if(t.isConnected){t.dataset.confirm='';t.textContent='Delete'}},4000);return}
+    const row=txns.find(x=>x.id===t.dataset.del);
+    try{
+      if(row?.auto) await db.doc('txns/'+row.id).set({...row,skipped:true});
+      else await db.doc('txns/'+t.dataset.del).delete();
+    }catch(err){setStatus('Couldn\'t delete that entry.')}
+  }
+});
+
+document.addEventListener('submit',async e=>{
+  if(e.target.id==='depForm'){
+    e.preventDefault();
+    const c=toCents($('dAmt').value);
+    if(!(c>0)){$('dErr').textContent='Enter an amount above $0.';return}
+    const k=kids.find(x=>x.id===sel), s=splitC(c,k.split);
+    const id=uid();
+    if(await save('txns/'+id,{id,kid:k.id,type:'deposit',...s,note:$('dNote').value.trim(),date:$('dDate').value||today(),ts:Date.now()})) setStatus(`Added ${money(c)} for ${k.name}.`);
+  }
+  if(e.target.id==='wdForm'){
+    e.preventDefault();
+    const c=toCents($('wAmt').value);
+    if(!(c>0)){$('wErr').textContent='Enter an amount above $0.';return}
+    const b=balances(sel);
+    if(c>b[wjar]){$('wErr').textContent=`Only ${money(b[wjar])} is in ${J.find(j=>j.k===wjar).n}.`;return}
+    const k=kids.find(x=>x.id===sel), id=uid();
+    const row={id,kid:k.id,type:'withdraw',spend:0,save:0,share:0,note:$('wNote').value.trim(),date:$('wDate').value||today(),ts:Date.now()};
+    row[wjar]=-c;
+    if(await save('txns/'+id,row)) setStatus(`Took ${money(c)} from ${k.name}'s ${J.find(j=>j.k===wjar).n}.`);
+  }
+  if(e.target.id==='kidForm'){
+    e.preventDefault();
+    const name=$('kName').value.trim();
+    const sp={spend:+$('kSp').value||0,save:+$('kSv').value||0,share:+$('kSh').value||0};
+    if(!name){$('kErr').textContent='Enter a name.';return}
+    if(sp.spend+sp.save+sp.share!==100){$('kErr').textContent='The three percentages need to add up to 100.';return}
+    const ac=Math.max(0,toCents($('kAmt').value)||0), day=+$('kDay').value;
+    const old=editing?.allowance;
+    const allowance=(old&&old.cents===ac&&old.day===day)?old:{cents:ac,day,start:today()};
+    const id=editing?.id||uid();
+    const doc={id,name,split:sp,allowance,created:editing?.created||Date.now()};
+    const ob={spend:Math.max(0,toCents($('oSp').value)||0),save:Math.max(0,toCents($('oSv').value)||0),share:Math.max(0,toCents($('oSh').value)||0)};
+    const oid='open-'+id, prev=txns.find(t=>t.id===oid);
+    const changed=!prev||J.some(j=>(prev[j.k]||0)!==ob[j.k]);
+    if(!(await save('kids/'+id,doc))) return;
+    if(changed){
+      try{
+        if(ob.spend+ob.save+ob.share>0) await db.doc('txns/'+oid).set({id:oid,kid:id,type:'opening',...ob,note:'Opening balance',date:prev?.date||today(),ts:prev?.ts||1});
+        else if(prev) await db.doc('txns/'+oid).delete();
+      }catch(e){$('kErr').textContent='Saved the kid, but couldn\'t save opening balances.';return}
+    }
+    {sel=id;try{localStorage.setItem('allow.sel',sel)}catch(e){}$('kidDlg').close()}
+  }
+});
+
+function openKid(k){
+  editing=k;
+  $('kidTitle').textContent=k?'Edit '+k.name:'Add a kid';
+  $('kName').value=k?.name||'';
+  const sp=k?.split||{spend:34,save:33,share:33};
+  $('kAmt').value=k?.allowance?.cents>0?(k.allowance.cents/100).toFixed(2):'';
+  $('kDay').value=String(k?.allowance?.day??6);
+  const op=k?txns.find(t=>t.id==='open-'+k.id):null;
+  [['oSp','spend'],['oSv','save'],['oSh','share']].forEach(([i,j])=>$(i).value=op?.[j]?(op[j]/100).toFixed(2):'');
+  $('kSp').value=sp.spend;$('kSv').value=sp.save;$('kSh').value=sp.share;
+  $('kErr').textContent='';$('kDel').hidden=!k;$('kDel').textContent='Remove kid';$('kDel').dataset.confirm='';
+  sumHint();$('kidDlg').showModal();$('kName').focus();
+}
+function sumHint(){const s=(+$('kSp').value||0)+(+$('kSv').value||0)+(+$('kSh').value||0);$('kSum').textContent=`Total: ${s}%`+(s===100?'':' (must be 100%)')}
+['kSp','kSv','kSh'].forEach(i=>$(i).addEventListener('input',sumHint));
+$('kCancel').addEventListener('click',()=>$('kidDlg').close());
+$('kDel').addEventListener('click',async()=>{
+  const b=$('kDel');
+  const n=txns.filter(t=>t.kid===editing.id).length;
+  if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent=n?`Remove and delete ${n} entries?`:'Confirm remove';return}
+  try{
+    for(const t of txns.filter(t=>t.kid===editing.id)) await db.doc('txns/'+t.id).delete();
+    await db.doc('kids/'+editing.id).delete();
+    $('kidDlg').close();
+  }catch(e){$('kErr').textContent='Couldn\'t remove. Please try again.'}
+});
+
+// Weekly allowance: when someone who can edit opens the page, any paydays since the last visit are filled in.
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+function paydays(a){
+  const out=[];if(!(a?.cents>0)||!a.start) return out;
+  const d=parse(a.start), end=parse(today());
+  while(d.getDay()!==a.day) d.setDate(d.getDate()+1);
+  while(d<=end&&out.length<120){out.push(ymd(d));d.setDate(d.getDate()+7)}
+  return out;
+}
+function nextPay(a){const d=parse(today());if(parse(a.start)>d) d.setTime(parse(a.start).getTime());while(d.getDay()!==a.day||txns.some(t=>t.id===autoId(sel,ymd(d))))d.setDate(d.getDate()+1);return ymd(d)}
+const autoId=(kid,date)=>'auto-'+kid+'-'+date;
+let caughtUp=false,kidsLive=false,txLive=false;
+async function catchUp(){
+  if(caughtUp||readOnly||!kidsLive||!txLive) return;
+  caughtUp=true;
+  const have=new Set(txns.map(t=>t.id));
+  let n=0;
+  for(const k of kids){
+    for(const date of paydays(k.allowance)){
+      const id=autoId(k.id,date);
+      if(have.has(id)) continue;
+      const s=splitC(k.allowance.cents,k.split||{spend:34,save:33,share:33});
+      try{await db.doc('txns/'+id).set({id,kid:k.id,type:'deposit',auto:true,...s,note:'Weekly allowance',date,ts:parse(date).getTime()});n++}
+      catch(e){return}
+    }
+  }
+  if(n) setStatus(`Added ${n} weekly allowance payment${n>1?'s':''}.`);
+}
+
+const rows=snap=>(snap?.docs||[]).map(d=>{const v=d.data();return {...v,id:v.id||d.id}});
+
+async function start(){
+  const timer=setTimeout(()=>{if(!kidsReady||!txReady) setStatus('Still connecting… check your connection, or reopen the page.')},10000);
+  db=await window.claude?.use?.('db');
+  if(!db){clearTimeout(timer);setStatus('Sign in to claude.ai to view and manage the ledger.');return}
+  try{
+    const user=await window.claude.use('user');
+    const can=user?await user.can('data.write'):null;
+    if(can===false) readOnly=true;
+  }catch(e){}
+  const done=()=>{if(kidsReady&&txReady){clearTimeout(timer);setStatus(readOnly?'View only.':'')}};
+  const onErr=()=>{clearTimeout(timer);setStatus('Couldn\'t load the ledger. Please reopen the page.')};
+  db.collection('kids').onSnapshot(s=>{kids=rows(s);kidsReady=true;if(!s?.metadata?.fromCache)kidsLive=true;done();render();catchUp()},onErr);
+  db.collection('txns').onSnapshot(s=>{txns=rows(s);txReady=true;if(!s?.metadata?.fromCache)txLive=true;done();render();catchUp()},onErr);
+}
+start();
+}
+</script>

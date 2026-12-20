@@ -1,0 +1,16 @@
+Options -Indexes
+DirectoryIndex index.html
+
+# Only index.html and api.php are meant to be reached from the web.
+<FilesMatch "^(config|config\.sample|lib|cron|make-password)\.php$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|md|gitignore)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 403 ^.*/(data|\.git)(/|$)
+
+# Uncomment once the site has an HTTPS certificate (DreamHost offers free Let's Encrypt):
+# RewriteEngine On
+# RewriteCond %{HTTPS} !=on
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]

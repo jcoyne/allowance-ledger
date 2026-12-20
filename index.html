@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Allowance ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5a6470,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--spend:light-dark(#e2561f,#ff7a45);--save:light-dark(#1f6fd1,#5aa2ff);--share:light-dark(#2f9a5a,#52c47f);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h2{font-size:20px;margin:0 0 12px}
+.sub{color:var(--mut);margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--save);outline-offset:2px}
+input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.tab{background:transparent}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.total{display:inline-block;background:var(--y);color:#101418;padding:4px 14px;border-radius:6px;font-size:clamp(40px,8vw,64px);font-weight:800;line-height:1.1;margin:8px 0 4px}
+.jars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.jar{background:var(--card);border-radius:14px;padding:16px;border-top:6px solid var(--c)}
+.jar b{display:block;font-size:clamp(24px,4.5vw,36px);font-weight:800;color:var(--c);line-height:1.1;margin-top:4px}
+.jar small{color:var(--mut)}
+.forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.box{background:var(--card);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hint{font-size:14px;color:var(--mut);margin:0}
+.err{color:var(--bad);font-size:14px;margin:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--c)}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.hist{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.amt{font-weight:800;text-align:right;white-space:nowrap}
+.amt.neg{color:var(--bad)}
+.meta{font-size:14px;color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.chip{font-size:13px;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.del{min-height:36px;padding:0 10px;font-size:14px;background:transparent;font-weight:500;color:var(--mut)}
+.empty{background:var(--card);border-radius:14px;padding:28px;text-align:center}
+.status{font-size:14px;color:var(--mut);min-height:20px}
+.split-bar{display:flex;height:10px;border-radius:99px;overflow:hidden}
+.split-bar i{display:block}
+dialog{border:0;border-radius:16px;padding:22px;background:var(--bg);color:var(--ink);width:min(460px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#login{max-width:380px;margin:8vh auto 0}
+@media(max-width:560px){.jars{grid-template-columns:1fr}.jar{display:flex;justify-content:space-between;align-items:baseline}.jar b{margin:0}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="wrap">
+  <form id="login" class="box" hidden>
+    <h1>Allowance ledger</h1>
+    <p class="sub">Sign in to manage the kids' jars.</p>
+    <div><label for="lUser">Username</label><input id="lUser" autocomplete="username" autocapitalize="none" required></div>
+    <div><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+    <p class="err" id="lErr"></p>
+    <button class="pri" type="submit">Sign in</button>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <div>
+        <h1>Allowance ledger</h1>
+        <p class="sub">Every payment splits into Spend, Save and Share. Withdraw from whichever jar you choose.</p>
+      </div>
+      <button id="logout" class="del">Sign out</button>
+    </header>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div id="main"></div>
+  </div>
+</div></div>
+
+<dialog id="kidDlg">
+  <form id="kidForm">
+    <h2 id="kidTitle">Add a kid</h2>
+    <div style="display:grid;gap:12px">
+      <div><label for="kName">Name</label><input id="kName" required maxlength="40"></div>
+      <div class="row">
+        <div><label for="kAmt">Weekly allowance ($)</label><input id="kAmt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="10.00"></div>
+        <div><label for="kDay">Paid every</label><select id="kDay"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div>
+      </div>
+      <p class="hint">Changes apply from today on. Leave the amount blank or 0 to pause.</p>
+      <div>
+        <label>Split for each payment (%)</label>
+        <div class="row3">
+          <div><label for="kSp" style="color:var(--spend)">Spend</label><input id="kSp" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+          <div><label for="kSv" style="color:var(--save)">Save</label><input id="kSv" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+          <div><label for="kSh" style="color:var(--share)">Share</label><input id="kSh" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+        </div>
+        <p class="hint" id="kSum"></p>
+      </div>
+      <div>
+        <label>Opening balances ($)</label>
+        <div class="row3">
+          <div><label for="oSp" style="color:var(--spend)">Spend</label><input id="oSp" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+          <div><label for="oSv" style="color:var(--save)">Save</label><input id="oSv" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+          <div><label for="oSh" style="color:var(--share)">Share</label><input id="oSh" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        </div>
+        <p class="hint">What's already in each jar before you start tracking.</p>
+      </div>
+      <p class="err" id="kErr"></p>
+      <div class="acts">
+        <button type="button" id="kDel" class="del" hidden>Remove kid</button>
+        <button type="button" id="kCancel">Cancel</button>
+        <button type="submit" class="pri">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+{
+const J=[{k:'spend',n:'Spend'},{k:'save',n:'Save'},{k:'share',n:'Share'}];
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c<0?'-':'')+'$'+(Math.abs(c)/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const toCents=v=>Math.round(parseFloat(v)*100);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const fmtDate=s=>parse(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+
+let kids=[],txns=[],today=ymd(new Date()),sel=null,editing=null,wjar='spend',extraOpen=false,lastJSON='',busy=false;
+try{sel=localStorage.getItem('allow.sel')}catch(e){}
+const setStatus=t=>{$('status').textContent=t};
+
+async function api(action,body){
+  const opt=body?{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'ledger'},body:JSON.stringify(body)}:{};
+  const r=await fetch('api.php?action='+action,{...opt,credentials:'same-origin',cache:'no-store'});
+  let d={};try{d=await r.json()}catch(e){}
+  if(r.status===401&&action!=='login'){showLogin();throw new Error('Please sign in.')}
+  if(!r.ok) throw new Error(d.error||'Something went wrong. Please try again.');
+  return d;
+}
+
+function showLogin(){$('app').hidden=true;$('login').hidden=false;$('lUser').focus()}
+
+async function load(force){
+  try{
+    const d=await api('state');
+    $('login').hidden=true;$('app').hidden=false;
+    today=d.today||today;
+    const j=JSON.stringify([d.kids,d.txns]);
+    if(!force&&j===lastJSON) return;
+    lastJSON=j;kids=d.kids;txns=d.txns;render();
+  }catch(e){if(e.message!=='Please sign in.'){$('app').hidden=false;setStatus(e.message)}}
+}
+
+function balances(kidId){
+  const b={spend:0,save:0,share:0};
+  for(const t of txns) if(t.kid===kidId&&!t.skipped) for(const j of J) b[j.k]+=(t[j.k]||0);
+  return b;
+}
+function splitC(c,sp){const spend=Math.round(c*sp.spend/100),share=Math.round(c*sp.share/100);return {spend,share,save:c-spend-share}}
+function nextPay(k){
+  const a=k.allowance, d=parse(today);
+  if(parse(a.start)>d) d.setTime(parse(a.start).getTime());
+  while(d.getDay()!==a.day||txns.some(t=>t.id==='auto-'+k.id+'-'+ymd(d))) d.setDate(d.getDate()+1);
+  return ymd(d);
+}
+
+function render(){
+  if(!kids.find(k=>k.id===sel)) sel=kids[0]?.id||null;
+  $('tabs').innerHTML=kids.map(k=>`<button class="tab" role="tab" data-id="${esc(k.id)}" aria-selected="${k.id===sel}">${esc(k.name)}</button>`).join('')+`<button id="addKid">+ Add kid</button>`;
+  const m=$('main');
+  if(!kids.length){
+    m.innerHTML=`<div class="empty"><h2>No kids yet</h2><p class="sub">Add each child with their weekly allowance and any money they already have.</p><p><button class="pri" id="addKid2">Add your first kid</button></p></div>`;
+    return;
+  }
+  const k=kids.find(x=>x.id===sel), sp=k.split, a=k.allowance;
+  const b=balances(k.id), tot=b.spend+b.save+b.share;
+  const list=txns.filter(t=>t.kid===k.id&&!t.skipped).sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
+  m.innerHTML=`
+  <section style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="meta">${esc(k.name)}'s total</div><div class="total">${money(tot)}</div></div>
+      <button id="editKid">Edit ${esc(k.name)}</button>
+    </div>
+    <div class="jars">${J.map(j=>`<div class="jar" style="--c:var(--${j.k})"><div><strong>${j.n}</strong> <small>${+sp[j.k]}% of payments</small></div><b>${money(b[j.k])}</b></div>`).join('')}</div>
+  </section>
+  <section style="margin-top:28px" class="forms">
+    <div class="box">
+      <h2 style="margin:0">Weekly allowance</h2>
+      ${a.cents>0?`<div class="total" style="font-size:clamp(30px,5vw,40px);justify-self:start;margin:0">${money(a.cents)}</div>
+      <p class="sub">Paid every ${DAYS[a.day]}, split ${J.map(j=>money(splitC(a.cents,sp)[j.k])+' '+j.n).join(' · ')}.</p>
+      <p class="hint">Next: ${esc(fmtDate(nextPay(k)))}</p>`:`<p class="sub">No weekly allowance set.</p>`}
+      <button type="button" id="editKid2">${a.cents>0?'Change allowance':'Set up allowance'}</button>
+      <details id="extra" ${extraOpen?'open':''}><summary>Add extra money</summary>
+        <form id="depForm" style="display:grid;gap:12px;margin-top:8px">
+          <div class="row">
+            <div><label for="dAmt">Amount ($)</label><input id="dAmt" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="10.00"></div>
+            <div><label for="dDate">Date</label><input id="dDate" type="date" value="${today}" required></div>
+          </div>
+          <div><label for="dNote">Note</label><input id="dNote" maxlength="80" placeholder="Birthday money"></div>
+          <div class="split-bar" aria-hidden="true">${J.map(j=>`<i style="width:${+sp[j.k]}%;background:var(--${j.k})"></i>`).join('')}</div>
+          <p class="hint" id="dPrev">Splits ${J.map(j=>(+sp[j.k])+'% '+j.n).join(' · ')}</p>
+          <p class="err" id="dErr"></p>
+          <button class="pri" type="submit">Add money</button>
+        </form>
+      </details>
+    </div>
+    <form class="box" id="wdForm">
+      <h2>Withdraw</h2>
+      <div><label>From jar</label><div class="seg">${J.map(j=>`<button type="button" data-jar="${j.k}" style="--c:var(--${j.k})" aria-pressed="${wjar===j.k}">${j.n}</button>`).join('')}</div></div>
+      <div class="row">
+        <div><label for="wAmt">Amount ($)</label><input id="wAmt" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="5.00"></div>
+        <div><label for="wDate">Date</label><input id="wDate" type="date" value="${today}" required></div>
+      </div>
+      <div><label for="wNote">Note</label><input id="wNote" maxlength="80" placeholder="Toy store"></div>
+      <p class="hint" id="wAvail">Available in ${J.find(j=>j.k===wjar).n}: ${money(b[wjar])}</p>
+      <p class="err" id="wErr"></p>
+      <button class="pri" type="submit">Withdraw</button>
+    </form>
+  </section>
+  <section style="margin-top:28px">
+    <h2>History</h2>
+    ${list.length?`<ul class="hist">${list.map(t=>{const amt=t.spend+t.save+t.share;return `<li>
+      <div><div><strong>${esc(t.note||(amt>=0?'Deposit':'Withdrawal'))}</strong></div>
+      <div class="meta">${esc(fmtDate(t.date))}</div>
+      <div class="chips">${J.filter(j=>t[j.k]).map(j=>`<span class="chip" style="color:var(--${j.k})">${j.n} ${t[j.k]>0?'+':''}${money(t[j.k])}</span>`).join('')}</div></div>
+      <div class="amt ${amt<0?'neg':''}">${amt>0?'+':''}${money(amt)}</div>
+      ${t.type==='opening'?'<span></span>':`<button class="del" data-del="${esc(t.id)}" aria-label="Delete entry">Delete</button>`}
+    </li>`}).join('')}</ul>`:`<p class="sub">No entries yet.</p>`}
+  </section>`;
+  $('extra').addEventListener('toggle',e=>{extraOpen=e.target.open});
+  const dAmt=$('dAmt');
+  dAmt.addEventListener('input',()=>{const c=toCents(dAmt.value);$('dPrev').textContent=c>0?J.map(j=>j.n+' '+money(splitC(c,sp)[j.k])).join(' · '):'Splits '+J.map(j=>(+sp[j.k])+'% '+j.n).join(' · ')});
+}
+
+// Run a write, then refresh. Buttons in the form are disabled meanwhile.
+async function write(form,errEl,action,body,ok){
+  if(busy) return false;busy=true;
+  const btns=form?[...form.querySelectorAll('button')]:[];btns.forEach(b=>b.disabled=true);
+  if(errEl) errEl.textContent='';
+  try{await api(action,body);if(ok) setStatus(ok);await load(true);return true}
+  catch(e){if(errEl) errEl.textContent=e.message;else setStatus(e.message);return false}
+  finally{busy=false;btns.forEach(b=>b.disabled=false)}
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t) return;
+  if(t.classList.contains('tab')){sel=t.dataset.id;try{localStorage.setItem('allow.sel',sel)}catch(e){}render();return}
+  if(t.id==='addKid'||t.id==='addKid2') return openKid(null);
+  if(t.id==='editKid'||t.id==='editKid2') return openKid(kids.find(k=>k.id===sel));
+  if(t.id==='logout'){try{await api('logout',{})}catch(e){}lastJSON='';showLogin();return}
+  if(t.dataset.jar){wjar=t.dataset.jar;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.jar===wjar));$('wAvail').textContent=`Available in ${J.find(j=>j.k===wjar).n}: ${money(balances(sel)[wjar])}`;return}
+  if(t.dataset.del){
+    if(t.dataset.confirm!=='1'){t.dataset.confirm='1';t.textContent='Confirm';setTimeout(()=>{if(t.isConnected){t.dataset.confirm='';t.textContent='Delete'}},4000);return}
+    write(null,null,'deleteTxn',{id:t.dataset.del},'Entry deleted.');
+  }
+});
+
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target, k=kids.find(x=>x.id===sel);
+  if(f.id==='login'){
+    $('lErr').textContent='';
+    try{await api('login',{user:$('lUser').value,pass:$('lPass').value});$('lPass').value='';await load(true)}
+    catch(err){$('lErr').textContent=err.message}
+  }
+  if(f.id==='depForm'){
+    const c=toCents($('dAmt').value);
+    if(!(c>0)){$('dErr').textContent='Enter an amount above $0.';return}
+    write(f,$('dErr'),'addTxn',{type:'deposit',kid:k.id,cents:c,note:$('dNote').value.trim(),date:$('dDate').value},`Added ${money(c)} for ${k.name}.`);
+  }
+  if(f.id==='wdForm'){
+    const c=toCents($('wAmt').value);
+    if(!(c>0)){$('wErr').textContent='Enter an amount above $0.';return}
+    const have=balances(sel)[wjar];
+    if(c>have){$('wErr').textContent=`Only ${money(have)} is in ${J.find(j=>j.k===wjar).n}.`;return}
+    write(f,$('wErr'),'addTxn',{type:'withdraw',kid:k.id,jar:wjar,cents:c,note:$('wNote').value.trim(),date:$('wDate').value},`Took ${money(c)} from ${k.name}'s ${J.find(j=>j.k===wjar).n}.`);
+  }
+  if(f.id==='kidForm'){
+    const name=$('kName').value.trim();
+    const split={spend:+$('kSp').value||0,save:+$('kSv').value||0,share:+$('kSh').value||0};
+    if(!name){$('kErr').textContent='Enter a name.';return}
+    if(split.spend+split.save+split.share!==100){$('kErr').textContent='The three percentages need to add up to 100.';return}
+    const body={id:editing?.id||'',name,split,
+      allowance:{cents:Math.max(0,toCents($('kAmt').value)||0),day:+$('kDay').value},
+      opening:{spend:Math.max(0,toCents($('oSp').value)||0),save:Math.max(0,toCents($('oSv').value)||0),share:Math.max(0,toCents($('oSh').value)||0)}};
+    if(busy) return;busy=true;$('kErr').textContent='';
+    try{const r=await api('saveKid',body);sel=r.id;try{localStorage.setItem('allow.sel',sel)}catch(e){}$('kidDlg').close();await load(true)}
+    catch(err){$('kErr').textContent=err.message}
+    finally{busy=false}
+  }
+});
+
+function openKid(k){
+  editing=k;
+  $('kidTitle').textContent=k?'Edit '+k.name:'Add a kid';
+  $('kName').value=k?.name||'';
+  $('kAmt').value=k?.allowance?.cents>0?(k.allowance.cents/100).toFixed(2):'';
+  $('kDay').value=String(k?.allowance?.day??6);
+  const op=k?txns.find(t=>t.id==='open-'+k.id):null;
+  [['oSp','spend'],['oSv','save'],['oSh','share']].forEach(([i,j])=>$(i).value=op?.[j]?(op[j]/100).toFixed(2):'');
+  const sp=k?.split||{spend:34,save:33,share:33};
+  $('kSp').value=sp.spend;$('kSv').value=sp.save;$('kSh').value=sp.share;
+  $('kErr').textContent='';$('kDel').hidden=!k;$('kDel').textContent='Remove kid';$('kDel').dataset.confirm='';
+  sumHint();$('kidDlg').showModal();$('kName').focus();
+}
+function sumHint(){const s=(+$('kSp').value||0)+(+$('kSv').value||0)+(+$('kSh').value||0);$('kSum').textContent=`Total: ${s}%`+(s===100?'':' (must be 100%)')}
+['kSp','kSv','kSh'].forEach(i=>$(i).addEventListener('input',sumHint));
+$('kCancel').addEventListener('click',()=>$('kidDlg').close());
+$('kDel').addEventListener('click',async()=>{
+  const b=$('kDel'), n=txns.filter(t=>t.kid===editing.id).length;
+  if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent=n?`Remove and delete ${n} entries?`:'Confirm remove';return}
+  try{await api('deleteKid',{id:editing.id});$('kidDlg').close();await load(true)}
+  catch(e){$('kErr').textContent=e.message}
+});
+
+// Pick up changes made on the other parent's phone.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('app').hidden) load()});
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('app').hidden&&!busy&&!$('kidDlg').open&&!document.activeElement?.matches('input,select')) load()},60000);
+load(true);
+}
+</script>
+</body>
+</html>
